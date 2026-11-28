@@ -115,8 +115,9 @@ public class UsersResourceTest {
     return endpoints.stream().flatMap(endpoint -> Stream.of(false, true).map(invalidCredential ->
         DynamicTest.dynamicTest(endpoint.key() + (invalidCredential ? " / invalid user" : " / missing user"), () -> {
           // Use actual UUID-shaped path parameters so a binding error cannot stand in for auth.
-          String path = endpoint.fullPath.replace("{id}", user1Uuid)
-              .replace("{keyId}", "00000000-0000-0000-0000-000000000000");
+          String path = endpoint.fullPath.contains("{user_id}")
+              ? endpoint.fullPath.replace("{user_id}", user1Uuid).replace("{id}", "00000000-0000-0000-0000-000000000000")
+              : endpoint.fullPath.replace("{id}", user1Uuid);
           HttpRequest.Builder builder = HttpRequest.newBuilder()
               .uri(URI.create("http://127.0.0.1:" + SERVER.getLocalPort() + path))
               .timeout(Duration.ofSeconds(5))
@@ -162,7 +163,7 @@ public class UsersResourceTest {
     UsersResource.injectUserService(CedarDataServices.getInstance().getNeoUserService());
     try {
       HttpResponse<String> response = request(
-          "PUT", user1Uuid, "{\"uiPreferences.stylesheet\": \"unavailable\"}");
+          "PATCH", user1Uuid, "{\"uiPreferences.stylesheet\": \"unavailable\"}");
 
       Assertions.assertEquals(503, response.statusCode(), response.body());
       JsonNode error = JsonMapper.STRICT_MAPPER.readTree(response.body());
@@ -187,7 +188,7 @@ public class UsersResourceTest {
 
   @Test
   public void otherProfileUpdateIsForbidden() throws Exception {
-    HttpResponse<String> response = request("PUT", user2Uuid, "{}");
+    HttpResponse<String> response = request("PATCH", user2Uuid, "{}");
     Assertions.assertEquals(403, response.statusCode());
   }
 
@@ -271,7 +272,7 @@ public class UsersResourceTest {
     String user1Path = "/users/" + user1Uuid;
     Assertions.assertAll(
         () -> assertForbiddenForUser2("GET", user1Path, null),
-        () -> assertForbiddenForUser2("PUT", user1Path, "{}"),
+        () -> assertForbiddenForUser2("PATCH", user1Path, "{}"),
         () -> assertForbiddenForUser2("GET", user1Path + "/summary", null),
         () -> assertForbiddenForUser2("POST", user1Path + "/api-keys", "{}"),
         () -> assertForbiddenForUser2("POST", user1Path + "/api-keys/not-the-users-key/regenerate", null),
@@ -363,6 +364,31 @@ public class UsersResourceTest {
     Assertions.assertFalse(response.body().contains("nosuchkeyid"), response.body());
   }
 
+  @Test
+  public void mePathsIdentifyTheCaller() throws Exception {
+    HttpResponse<String> profile = send("GET", "/users/me", null);
+    Assertions.assertEquals(200, profile.statusCode(), profile.body());
+    String ownId = JsonMapper.STRICT_MAPPER.readTree(send("GET", "/users/" + user1Uuid, null).body()).path("@id").asText();
+    Assertions.assertTrue(ownId.endsWith("/" + user1Uuid), ownId);
+    Assertions.assertEquals(ownId, JsonMapper.STRICT_MAPPER.readTree(profile.body()).path("@id").asText(), profile.body());
+
+    HttpResponse<String> created = send("POST", "/users/me/api-keys", "{\"description\": \"through me\"}");
+    Assertions.assertEquals(201, created.statusCode(), created.body());
+    List<String> values = keyValues(created.body());
+    String keyId = keyIdForValue(created.body(), values.get(values.size() - 1));
+    Assertions.assertEquals(200, send("POST", "/users/me/api-keys/" + keyId + "/regenerate", null).statusCode());
+    Assertions.assertEquals(200, send("DELETE", "/users/me/api-keys/" + keyId, null).statusCode());
+    Assertions.assertEquals(values.size() - 1, keyValues(send("GET", "/users/me", null).body()).size());
+  }
+
+  @Test
+  public void anAnonymousMeIsRefusedWith401() throws Exception {
+    HttpResponse<String> response = CLIENT.send(HttpRequest.newBuilder()
+        .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/users/me")).GET().build(),
+        HttpResponse.BodyHandlers.ofString());
+    Assertions.assertEquals(401, response.statusCode(), response.body());
+  }
+
   /**
    * Reduced to a single enabled key, the delete is refused — which is also why this test can run at
    * all: the key it finally aims at is the one it authenticates with, and the refusal leaves it
@@ -388,16 +414,29 @@ public class UsersResourceTest {
 
   @Test
   public void uiPreferencesCanBePatched() throws Exception {
-    HttpResponse<String> response = request("PUT", user1Uuid, "{\"uiPreferences.stylesheet\": \"smoke-test\"}");
+    HttpResponse<String> response = request("PATCH", user1Uuid, "{\"uiPreferences.stylesheet\": \"smoke-test\"}");
     Assertions.assertEquals(200, response.statusCode());
     JsonNode user = JsonMapper.STRICT_MAPPER.readTree(response.body());
     Assertions.assertEquals("smoke-test", user.at("/uiPreferences/stylesheet").asText());
   }
 
+  /**
+   * A preference change used to be a PUT. The route now takes PATCH alone, and a PUT is refused as
+   * a method the route does not allow, leaving the profile unchanged.
+   */
+  @Test
+  public void aPutToTheProfileIsNotAllowed() throws Exception {
+    String before = send("GET", "/users/" + user1Uuid, null).body();
+    HttpResponse<String> response = request("PUT", user1Uuid, "{\"uiPreferences.stylesheet\": \"put-test\"}");
+    Assertions.assertEquals(405, response.statusCode(), response.body());
+    Assertions.assertEquals(before, send("GET", "/users/" + user1Uuid, null).body(),
+        "the refused PUT must have left the profile as it was");
+  }
+
   @Test
   public void modificationsOutsideUiPreferencesAreRejected() throws Exception {
     String before = send("GET", "/users/" + user1Uuid, null).body();
-    HttpResponse<String> response = request("PUT", user1Uuid, "{\"firstName\": \"Changed\"}");
+    HttpResponse<String> response = request("PATCH", user1Uuid, "{\"firstName\": \"Changed\"}");
     Assertions.assertEquals(400, response.statusCode(), response.body());
     Assertions.assertEquals(before, send("GET", "/users/" + user1Uuid, null).body(),
         "the refused change must have left the profile as it was");
