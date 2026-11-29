@@ -277,7 +277,7 @@ paths:
           type: string
       requestBody:
         content:
-          '*/*':
+          application/json:
             schema:
               type: object
               additionalProperties: true

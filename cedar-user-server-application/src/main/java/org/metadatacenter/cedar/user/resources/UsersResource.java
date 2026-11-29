@@ -243,6 +243,7 @@ public class UsersResource extends AbstractUserServerResource {
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "User not found"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
+  @Consumes(MediaType.APPLICATION_JSON)
   public Response updateUser(@Parameter(description = "CEDAR user UUID, or me for the caller", required = true)
                              @PathParam(PP_ID) String uuid) throws CedarException {
     CedarRequestContext c = buildRequestContext();
