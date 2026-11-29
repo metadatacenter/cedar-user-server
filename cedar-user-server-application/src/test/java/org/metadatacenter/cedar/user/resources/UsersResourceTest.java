@@ -310,6 +310,18 @@ public class UsersResourceTest {
   }
 
   @Test
+  public void malformedKeyDescriptionsCannotCreateCredentials() throws Exception {
+    List<String> before = keyValues(send("GET", "/users/" + user1Uuid, null).body());
+    for (String body : List.of("[]", "42", "true", "\"text\"", "null",
+        "{\"description\":42}", "{\"description\":false}",
+        "{\"description\":[]}", "{\"description\":{}}", "{\"unexpected\":true}")) {
+      HttpResponse<String> rejected = send("POST", ownKeysPath(), body);
+      Assertions.assertEquals(400, rejected.statusCode(), body + ": " + rejected.body());
+    }
+    Assertions.assertEquals(before, keyValues(send("GET", "/users/" + user1Uuid, null).body()));
+  }
+
+  @Test
   public void anApiKeyIsCreatedAndListedAgainstTheUser() throws Exception {
     List<String> before = keyValues(send("GET", "/users/" + user1Uuid, null).body());
 

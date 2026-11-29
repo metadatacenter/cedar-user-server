@@ -347,12 +347,9 @@ paths:
           type: string
       requestBody:
         content:
-          '*/*':
+          application/json:
             schema:
-              type: object
-              additionalProperties: false
-              example:
-                description: analysis pipeline
+              $ref: "#/components/schemas/ApiKeyCreateRequest"
         description: Optional API-key description
       responses:
         "201":
@@ -569,6 +566,16 @@ paths:
       - Users
 components:
   schemas:
+    ApiKeyCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        description:
+          type: string
+          description: "Key description. Omitted, null or blank uses the creation-date\
+            \ description."
+          example: analysis pipeline
+          nullable: true
     CedarError:
       type: object
       additionalProperties: false
