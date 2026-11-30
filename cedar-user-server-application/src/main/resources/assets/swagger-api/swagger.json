@@ -3,7 +3,7 @@
   "info" : {
     "description" : "CEDAR user profile and API-key management.\n\nThe profile update endpoint accepts a field-level UI-preferences patch despite its historical\nPUT method. The server locks and rereads the stored profile, applies only the requested settings,\nand writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic\ncommands over the current stored key list. These operations do not replace a caller-held user\nrepresentation, so they do not use ETag or If-Match preconditions.\n",
     "title" : "CEDAR User Server API",
-    "version" : "2.9.38"
+    "version" : "2.9.39"
   },
   "paths" : {
     "/" : {
@@ -404,7 +404,7 @@
         } ],
         "requestBody" : {
           "content" : {
-            "*/*" : {
+            "application/json" : {
               "schema" : {
                 "type" : "object",
                 "additionalProperties" : true,
@@ -502,13 +502,9 @@
         } ],
         "requestBody" : {
           "content" : {
-            "*/*" : {
+            "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : false,
-                "example" : {
-                  "description" : "analysis pipeline"
-                }
+                "$ref" : "#/components/schemas/ApiKeyCreateRequest"
               }
             }
           },
@@ -838,6 +834,18 @@
   },
   "components" : {
     "schemas" : {
+      "ApiKeyCreateRequest" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "description" : "Key description. Omitted, null or blank uses the creation-date description.",
+            "example" : "analysis pipeline",
+            "nullable" : true
+          }
+        }
+      },
       "CedarError" : {
         "type" : "object",
         "additionalProperties" : false,

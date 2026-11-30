@@ -35,6 +35,8 @@ import org.metadatacenter.util.http.CedarResponse;
 import org.metadatacenter.util.json.JsonMapper;
 import org.metadatacenter.util.mongo.MongoUtils;
 
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -65,6 +67,13 @@ import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
 @Tag(name = "Users")
 @SecurityRequirement(name = "api_key")
 public class UsersResource extends AbstractUserServerResource {
+
+  @Schema(name = "ApiKeyCreateRequest", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+  public static class ApiKeyCreateRequest {
+    @Schema(description = "Key description. Omitted, null or blank uses the creation-date description.",
+        nullable = true, example = "analysis pipeline")
+    public String description;
+  }
 
   private static final int MAX_API_KEYS = 20;
   private static final String ME = "me";
@@ -234,6 +243,7 @@ public class UsersResource extends AbstractUserServerResource {
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "User not found"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
+  @Consumes(MediaType.APPLICATION_JSON)
   public Response updateUser(@Parameter(description = "CEDAR user UUID, or me for the caller", required = true)
                              @PathParam(PP_ID) String uuid) throws CedarException {
     CedarRequestContext c = buildRequestContext();
@@ -283,10 +293,10 @@ public class UsersResource extends AbstractUserServerResource {
   @Operation(summary = "Create an API key", description = "Atomically appends a newly generated credential to the "
       + "current stored key list. Concurrent creations are serialized and all successful keys survive. Self-only; "
       + "a user may hold at most 20 keys. This command does not use If-Match.")
+  @Consumes(MediaType.APPLICATION_JSON)
   @RequestBody(description = "Optional API-key description", required = false,
-      content = @Content(schema = @Schema(type = "object",
-          additionalProperties = Schema.AdditionalPropertiesValue.FALSE,
-          example = "{\"description\":\"analysis pipeline\"}")))
+      content = @Content(mediaType = MediaType.APPLICATION_JSON,
+          schema = @Schema(implementation = ApiKeyCreateRequest.class)))
   @ApiResponses({
       @ApiResponse(responseCode = "201", description = "Created. Location names the new key; the body is the "
           + "updated user profile, which is the only place the new key's value is readable",
@@ -310,6 +320,10 @@ public class UsersResource extends AbstractUserServerResource {
 
     String description = null;
     JsonNode body = c.request().getRequestBody().mustHaveOnly("description").asJson();
+    if (body != null && (!body.isObject() || (body.hasNonNull("description")
+        && !body.get("description").isTextual()))) {
+      throw new BadRequestException("Expected an object with an optional string description");
+    }
     if (body != null && body.hasNonNull("description")) {
       String candidate = body.get("description").asText().trim();
       if (!candidate.isEmpty()) {
