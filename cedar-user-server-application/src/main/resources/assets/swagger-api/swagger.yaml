@@ -3,9 +3,8 @@ info:
   description: |
     CEDAR user profile and API-key management.
 
-    The profile update endpoint accepts a field-level UI-preferences patch despite its historical
-    PUT method. The server locks and rereads the stored profile, applies only the requested settings,
-    and writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic
+    The profile update endpoint accepts a field-level UI-preferences patch via PATCH. The server locks
+    and rereads the stored profile, applies only the requested settings, and writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic
     commands over the current stored key list. These operations do not replace a caller-held user
     representation, so they do not use ETag or If-Match preconditions.
   title: CEDAR User Server API
@@ -320,6 +319,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/CedarError"
           description: User not found
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The request Content-Type is not application/json
         "500":
           content:
             application/json:
@@ -331,7 +336,61 @@ paths:
       summary: Patch the current user's UI preferences
       tags:
       - Users
-  /users/{id}/api-keys:
+  /users/{id}/summary:
+    get:
+      description: Returns display and federated-identity information. Self access
+        and authorized administrator access only.
+      operationId: findUserSummary
+      parameters:
+      - description: "CEDAR user UUID, or me for the caller"
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+          description: User summary
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: User not found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Keycloak is unavailable
+      security:
+      - api_key: []
+      summary: Get a user summary
+      tags:
+      - Users
+  /users/{user_id}/api-keys:
     post:
       description: Atomically appends a newly generated credential to the current
         stored key list. Concurrent creations are serialized and all successful keys
@@ -341,7 +400,7 @@ paths:
       parameters:
       - description: "CEDAR user UUID, or me for the caller"
         in: path
-        name: id
+        name: user_id
         required: true
         schema:
           type: string
@@ -383,6 +442,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/CedarError"
           description: User not found
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The request Content-Type is not application/json
         "500":
           content:
             application/json:
@@ -392,60 +457,6 @@ paths:
       security:
       - api_key: []
       summary: Create an API key
-      tags:
-      - Users
-  /users/{id}/summary:
-    get:
-      description: Returns display and federated-identity information. Self access
-        and authorized administrator access only.
-      operationId: findUserSummary
-      parameters:
-      - description: "CEDAR user UUID, or me for the caller"
-        in: path
-        name: id
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-          description: User summary
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: User not found
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Internal server error
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: Keycloak is unavailable
-      security:
-      - api_key: []
-      summary: Get a user summary
       tags:
       - Users
   /users/{user_id}/api-keys/{id}:
@@ -468,12 +479,8 @@ paths:
         schema:
           type: string
       responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarUser"
-          description: The updated user profile
+        "204":
+          description: API key deleted
         "400":
           content:
             application/json:
@@ -576,6 +583,22 @@ components:
             \ description."
           example: analysis pipeline
           nullable: true
+    AuthenticationProvider:
+      type: object
+      additionalProperties: false
+      description: Federated identity providers linked to the account.
+      nullable: true
+      properties:
+        id:
+          type: string
+          description: User identifier at the federated identity provider.
+        name:
+          type: string
+          description: Federated identity provider name.
+          example: orcid
+      required:
+      - id
+      - name
     CedarError:
       type: object
       additionalProperties: false
@@ -1035,6 +1058,31 @@ components:
           enum:
           - grid
           - list
+    UserSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        authenticationProviders:
+          type: array
+          description: Federated identity providers linked to the account.
+          items:
+            $ref: "#/components/schemas/AuthenticationProvider"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          description: Account creation instant in ISO-8601 UTC format.
+          nullable: true
+        screenName:
+          type: string
+          description: Display name of the user.
+        userId:
+          type: string
+          format: uri
+          description: Full CEDAR user IRI.
+      required:
+      - screenName
+      - userId
   securitySchemes:
     api_key:
       description: "Your CEDAR API key, using the format 'apiKey <yourApiKey>'"
