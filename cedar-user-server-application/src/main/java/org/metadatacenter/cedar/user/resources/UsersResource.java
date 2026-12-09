@@ -98,7 +98,7 @@ public class UsersResource extends AbstractUserServerResource {
     @Schema(description = "Full CEDAR user IRI.", format = "uri", requiredMode = Schema.RequiredMode.REQUIRED)
     public String userId;
     @Schema(description = "Display name of the user.", requiredMode = Schema.RequiredMode.REQUIRED)
-    public String screenName;
+    public @Nullable String screenName;
     @Schema(description = "Account creation instant in ISO-8601 UTC format.", format = "date-time", nullable = true)
     public @Nullable String createdAt;
     @Schema(description = "Federated identity providers linked to the account.", nullable = true)
@@ -147,7 +147,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
 
     String id = userIdOf(uuid, currentUser);
 
@@ -187,7 +187,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     String id = userIdOf(uuid, currentUser);
 
     // Self, or a user administrator. USER_READ belongs to the userAdministrator role, which the
@@ -283,7 +283,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
 
     String id = userIdOf(uuid, currentUser);
 
@@ -296,7 +296,7 @@ public class UsersResource extends AbstractUserServerResource {
           .build();
     }
 
-    JsonNode modifications = c.request().getRequestBody().asJson();
+    JsonNode modifications = c.request().getRequestBody().requireJson();
 
     BackendCallResult<CedarUser> cedarUserBackendCallResult = userService().patchUser(CedarUserId.build(id), modifications);
     if (cedarUserBackendCallResult.isError()) {
@@ -346,7 +346,7 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
@@ -420,7 +420,7 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
@@ -459,7 +459,7 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
