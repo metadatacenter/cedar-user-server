@@ -389,7 +389,7 @@ public class UsersResourceTest {
     List<String> values = keyValues(created.body());
     String keyId = keyIdForValue(created.body(), values.get(values.size() - 1));
     Assertions.assertEquals(200, send("POST", "/users/me/api-keys/" + keyId + "/regenerate", null).statusCode());
-    Assertions.assertEquals(200, send("DELETE", "/users/me/api-keys/" + keyId, null).statusCode());
+    Assertions.assertEquals(204, send("DELETE", "/users/me/api-keys/" + keyId, null).statusCode());
     Assertions.assertEquals(values.size() - 1, keyValues(send("GET", "/users/me", null).body()).size());
   }
 
@@ -413,7 +413,7 @@ public class UsersResourceTest {
     for (String key : keyValues(profile)) {
       if (!key.equals(authKey)) {
         String keyId = keyIdForValue(profile, key);
-        Assertions.assertEquals(200, send("DELETE", ownKeysPath() + "/" + keyId, null).statusCode());
+        Assertions.assertEquals(204, send("DELETE", ownKeysPath() + "/" + keyId, null).statusCode());
       }
     }
 

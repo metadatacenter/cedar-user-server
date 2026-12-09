@@ -1,9 +1,9 @@
 {
   "openapi" : "3.0.1",
   "info" : {
-    "description" : "CEDAR user profile and API-key management.\n\nThe profile update endpoint accepts a field-level UI-preferences patch despite its historical\nPUT method. The server locks and rereads the stored profile, applies only the requested settings,\nand writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic\ncommands over the current stored key list. These operations do not replace a caller-held user\nrepresentation, so they do not use ETag or If-Match preconditions.\n",
+    "description" : "CEDAR user profile and API-key management.\n\nThe profile update endpoint accepts a field-level UI-preferences patch via PATCH. The server locks\nand rereads the stored profile, applies only the requested settings, and writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic\ncommands over the current stored key list. These operations do not replace a caller-held user\nrepresentation, so they do not use ETag or If-Match preconditions.\n",
     "title" : "CEDAR User Server API",
-    "version" : "3.0.1"
+    "version" : "3.0.2"
   },
   "paths" : {
     "/" : {
@@ -469,6 +469,16 @@
             },
             "description" : "User not found"
           },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -487,14 +497,96 @@
         "tags" : [ "Users" ]
       }
     },
-    "/users/{id}/api-keys" : {
+    "/users/{id}/summary" : {
+      "get" : {
+        "description" : "Returns display and federated-identity information. Self access and authorized administrator access only.",
+        "operationId" : "findUserSummary",
+        "parameters" : [ {
+          "description" : "CEDAR user UUID, or me for the caller",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserSummary"
+                }
+              }
+            },
+            "description" : "User summary"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "User not found"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Keycloak is unavailable"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "Get a user summary",
+        "tags" : [ "Users" ]
+      }
+    },
+    "/users/{user_id}/api-keys" : {
       "post" : {
         "description" : "Atomically appends a newly generated credential to the current stored key list. Concurrent creations are serialized and all successful keys survive. Self-only; a user may hold at most 20 keys. This command does not use If-Match.",
         "operationId" : "createApiKey",
         "parameters" : [ {
           "description" : "CEDAR user UUID, or me for the caller",
           "in" : "path",
-          "name" : "id",
+          "name" : "user_id",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -561,6 +653,16 @@
             },
             "description" : "User not found"
           },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -576,88 +678,6 @@
           "api_key" : [ ]
         } ],
         "summary" : "Create an API key",
-        "tags" : [ "Users" ]
-      }
-    },
-    "/users/{id}/summary" : {
-      "get" : {
-        "description" : "Returns display and federated-identity information. Self access and authorized administrator access only.",
-        "operationId" : "findUserSummary",
-        "parameters" : [ {
-          "description" : "CEDAR user UUID, or me for the caller",
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            },
-            "description" : "User summary"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Forbidden"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "User not found"
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Internal server error"
-          },
-          "503" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Keycloak is unavailable"
-          }
-        },
-        "security" : [ {
-          "api_key" : [ ]
-        } ],
-        "summary" : "Get a user summary",
         "tags" : [ "Users" ]
       }
     },
@@ -683,15 +703,8 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarUser"
-                }
-              }
-            },
-            "description" : "The updated user profile"
+          "204" : {
+            "description" : "API key deleted"
           },
           "400" : {
             "content" : {
@@ -845,6 +858,24 @@
             "nullable" : true
           }
         }
+      },
+      "AuthenticationProvider" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "description" : "Federated identity providers linked to the account.",
+        "nullable" : true,
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "User identifier at the federated identity provider."
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Federated identity provider name.",
+            "example" : "orcid"
+          }
+        },
+        "required" : [ "id", "name" ]
       },
       "CedarError" : {
         "type" : "object",
@@ -1202,6 +1233,36 @@
             "enum" : [ "grid", "list" ]
           }
         }
+      },
+      "UserSummary" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "authenticationProviders" : {
+            "type" : "array",
+            "description" : "Federated identity providers linked to the account.",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthenticationProvider"
+            },
+            "nullable" : true
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Account creation instant in ISO-8601 UTC format.",
+            "nullable" : true
+          },
+          "screenName" : {
+            "type" : "string",
+            "description" : "Display name of the user."
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "Full CEDAR user IRI."
+          }
+        },
+        "required" : [ "screenName", "userId" ]
       }
     },
     "securitySchemes" : {

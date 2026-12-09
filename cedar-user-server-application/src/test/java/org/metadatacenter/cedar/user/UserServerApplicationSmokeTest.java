@@ -77,7 +77,7 @@ public class UserServerApplicationSmokeTest {
     HttpResponse<String> response = get("/swagger-api/swagger.json");
     Assertions.assertEquals(200, response.statusCode());
     Assertions.assertTrue(response.body().contains("CEDAR User Server API"));
-    Assertions.assertTrue(response.body().contains("/users/{id}/api-keys"));
+    Assertions.assertTrue(response.body().contains("/users/{user_id}/api-keys"));
   }
 
 }

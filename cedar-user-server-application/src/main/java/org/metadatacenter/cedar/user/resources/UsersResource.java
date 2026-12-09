@@ -50,12 +50,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.security.SecureRandom;
 import java.net.URI;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
@@ -73,6 +72,31 @@ public class UsersResource extends AbstractUserServerResource {
     @Schema(description = "Key description. Omitted, null or blank uses the creation-date description.",
         nullable = true, example = "analysis pipeline")
     public String description;
+  }
+
+  @Schema(name = "AuthenticationProvider", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+  public static class AuthenticationProvider {
+    @Schema(description = "Federated identity provider name.", requiredMode = Schema.RequiredMode.REQUIRED, example = "orcid")
+    public String name;
+    @Schema(description = "User identifier at the federated identity provider.", requiredMode = Schema.RequiredMode.REQUIRED)
+    public String id;
+
+    public AuthenticationProvider(String name, String id) {
+      this.name = name;
+      this.id = id;
+    }
+  }
+
+  @Schema(name = "UserSummary", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+  public static class UserSummary {
+    @Schema(description = "Full CEDAR user IRI.", format = "uri", requiredMode = Schema.RequiredMode.REQUIRED)
+    public String userId;
+    @Schema(description = "Display name of the user.", requiredMode = Schema.RequiredMode.REQUIRED)
+    public String screenName;
+    @Schema(description = "Account creation instant in ISO-8601 UTC format.", format = "date-time", nullable = true)
+    public String createdAt;
+    @Schema(description = "Federated identity providers linked to the account.", nullable = true)
+    public List<AuthenticationProvider> authenticationProviders;
   }
 
   private static final int MAX_API_KEYS = 20;
@@ -137,7 +161,7 @@ public class UsersResource extends AbstractUserServerResource {
       description = "Returns display and federated-identity information. Self access and authorized administrator access only.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "User summary",
-          content = @Content(schema = @Schema(type = "object"))),
+          content = @Content(schema = @Schema(implementation = UserSummary.class))),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Forbidden"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "User not found"),
@@ -197,25 +221,20 @@ public class UsersResource extends AbstractUserServerResource {
       throw new CedarDependencyUnavailableException("Keycloak is unavailable", e);
     }
 
-    Map<String, Object> summary = new HashMap<>();
-    summary.put("userId", id);
-    summary.put("screenName", CedarUserNameUtil.getDisplayName(cedarConfig, lookupUser));
-    // Keycloak account creation time (epoch millis) - used as "Member since" on the profile page.
-    summary.put("createdTimestamp", keyCloakUserRepresentation.getCreatedTimestamp());
+    UserSummary summary = new UserSummary();
+    summary.userId = id;
+    summary.screenName = CedarUserNameUtil.getDisplayName(cedarConfig, lookupUser);
+    Long createdTimestamp = keyCloakUserRepresentation.getCreatedTimestamp();
+    summary.createdAt = createdTimestamp == null ? null : Instant.ofEpochMilli(createdTimestamp).toString();
 
     if (keyCloakUserRepresentation.getFederatedIdentities() != null) {
-      List<Object> authenticationProviders = new ArrayList<>();
-
+      List<AuthenticationProvider> authenticationProviders = new ArrayList<>();
       for (FederatedIdentityRepresentation federatedIdentityRepresentation : keyCloakUserRepresentation.getFederatedIdentities()) {
-        Map<String, String> authenticationProviderUserPair = new HashMap<>();
-        String authenticationProvider = federatedIdentityRepresentation.getIdentityProvider();
-        String userID = federatedIdentityRepresentation.getUserId();
-
-        authenticationProviderUserPair.put("name", authenticationProvider);
-        authenticationProviderUserPair.put("id", userID);
-        authenticationProviders.add(authenticationProviderUserPair);
+        authenticationProviders.add(new AuthenticationProvider(
+            federatedIdentityRepresentation.getIdentityProvider(),
+            federatedIdentityRepresentation.getUserId()));
       }
-      summary.put("authenticationProvider", authenticationProviders);
+      summary.authenticationProviders = authenticationProviders;
     }
 
     return Response.ok().entity(summary).build();
@@ -241,6 +260,7 @@ public class UsersResource extends AbstractUserServerResource {
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Another user's profile was targeted"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "User not found"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   @Consumes(MediaType.APPLICATION_JSON)
@@ -289,7 +309,7 @@ public class UsersResource extends AbstractUserServerResource {
    */
   @POST
   @Timed
-  @Path("/{id}/api-keys")
+  @Path("/{user_id}/api-keys")
   @Operation(summary = "Create an API key", description = "Atomically appends a newly generated credential to the "
       + "current stored key list. Concurrent creations are serialized and all successful keys survive. Self-only; "
       + "a user may hold at most 20 keys. This command does not use If-Match.")
@@ -305,10 +325,11 @@ public class UsersResource extends AbstractUserServerResource {
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Another user's keys were targeted"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "User not found"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response createApiKey(@Parameter(description = "CEDAR user UUID, or me for the caller", required = true)
-                               @PathParam(PP_ID) String uuid) throws CedarException {
+                               @PathParam(PP_USER_ID) String uuid) throws CedarException {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
@@ -410,8 +431,7 @@ public class UsersResource extends AbstractUserServerResource {
       + "list. Deleting the last enabled key is refused so the account retains a working credential. Self-only. "
       + "This command does not use If-Match.")
   @ApiResponses({
-      @ApiResponse(responseCode = "200", description = "The updated user profile",
-          content = @Content(schema = @Schema(implementation = CedarUser.class))),
+      @ApiResponse(responseCode = "204", description = "API key deleted"),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Deleting the key would leave no enabled credential"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Another user's keys were targeted"),
@@ -434,7 +454,11 @@ public class UsersResource extends AbstractUserServerResource {
 
     // Both the lookup of the key and the "keep one active key" rule are applied where the keys are
     // written, against the stored list rather than against the copy this request holds.
-    return respond(userService.deleteApiKey(CedarUserId.build(currentUser.getId()), keyId));
+    BackendCallResult<CedarUser> result = userService.deleteApiKey(CedarUserId.build(currentUser.getId()), keyId);
+    if (result.isError()) {
+      return CedarResponse.from(result);
+    }
+    return Response.noContent().build();
   }
 
   /**

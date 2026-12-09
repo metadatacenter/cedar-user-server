@@ -123,10 +123,10 @@ public class UsersResourceNeo4jTest {
     JsonNode summary = JsonMapper.STRICT_MAPPER.readTree(response.body());
     Assertions.assertTrue(summary.path("userId").asText().endsWith("/" + user1Uuid), response.body());
     Assertions.assertEquals("Test1 User", summary.path("screenName").asText(), response.body());
-    Assertions.assertEquals(1_600_000_000_000L, summary.path("createdTimestamp").asLong(), response.body());
-    Assertions.assertEquals(1, summary.path("authenticationProvider").size(), response.body());
-    Assertions.assertEquals("orcid", summary.at("/authenticationProvider/0/name").asText(), response.body());
-    Assertions.assertEquals("0000-0002-1825-0097", summary.at("/authenticationProvider/0/id").asText(),
+    Assertions.assertEquals("2020-09-13T12:26:40Z", summary.path("createdAt").asText(), response.body());
+    Assertions.assertEquals(1, summary.path("authenticationProviders").size(), response.body());
+    Assertions.assertEquals("orcid", summary.at("/authenticationProviders/0/name").asText(), response.body());
+    Assertions.assertEquals("0000-0002-1825-0097", summary.at("/authenticationProviders/0/id").asText(),
         response.body());
   }
 
@@ -298,8 +298,9 @@ public class UsersResourceNeo4jTest {
     Assertions.assertEquals(targetId, keyIdForValue(rotated.body(), rotatedValue),
         "rotation must preserve the management id");
     HttpResponse<String> deleted = send("DELETE", keysPath() + "/" + targetId, null);
-    Assertions.assertEquals(200, deleted.statusCode(), deleted.body());
-    Assertions.assertFalse(keyValues(deleted.body()).contains(rotatedValue), deleted.body());
+    Assertions.assertEquals(204, deleted.statusCode(), deleted.body());
+    String afterDelete = send("GET", "/users/" + user1Uuid, null).body();
+    Assertions.assertFalse(keyValues(afterDelete).contains(rotatedValue), afterDelete);
 
     // Every remaining key but the credential goes, so the refusal below is asked of a user who holds
     // exactly one. Other tests in this class add keys and the order between them is not fixed, so the
@@ -307,7 +308,7 @@ public class UsersResourceNeo4jTest {
     String profile = send("GET", "/users/" + user1Uuid, null).body();
     for (String key : keyValues(profile)) {
       if (!key.equals(authApiKey())) {
-        Assertions.assertEquals(200,
+        Assertions.assertEquals(204,
             send("DELETE", keysPath() + "/" + keyIdForValue(profile, key), null).statusCode());
       }
     }
