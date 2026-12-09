@@ -123,9 +123,14 @@ public class UsersResource extends AbstractUserServerResource {
   }
 
   private static UserService userService() {
-    UserService service = userService;
-    if (service == null)
-      throw new IllegalStateException("The user server's userService was not injected");
+    return injected(userService, "userService");
+  }
+
+  /** A service the application injects before it serves a request, or a failure naming it. */
+  static <T> T injected(@Nullable T service, String name) {
+    if (service == null) {
+      throw new IllegalStateException("The user server's " + name + " was not injected");
+    }
     return service;
   }
 
