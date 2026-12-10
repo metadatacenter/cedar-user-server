@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.user.resources;
 
+import org.jspecify.annotations.Nullable;
 import com.codahale.metrics.annotation.Timed;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,7 +72,7 @@ public class UsersResource extends AbstractUserServerResource {
   public static class ApiKeyCreateRequest {
     @Schema(description = "Key description. Omitted, null or blank uses the creation-date description.",
         nullable = true, example = "analysis pipeline")
-    public String description;
+    public @Nullable String description;
   }
 
   @Schema(name = "AuthenticationProvider", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
@@ -89,20 +90,25 @@ public class UsersResource extends AbstractUserServerResource {
 
   @Schema(name = "UserSummary", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
   public static class UserSummary {
+    // Every summary carries an identifier and a screen name; they are set as soon as it is built.
+    @SuppressWarnings("NullAway.Init")
+    public UserSummary() {
+    }
+
     @Schema(description = "Full CEDAR user IRI.", format = "uri", requiredMode = Schema.RequiredMode.REQUIRED)
     public String userId;
     @Schema(description = "Display name of the user.", requiredMode = Schema.RequiredMode.REQUIRED)
-    public String screenName;
+    public @Nullable String screenName;
     @Schema(description = "Account creation instant in ISO-8601 UTC format.", format = "date-time", nullable = true)
-    public String createdAt;
+    public @Nullable String createdAt;
     @Schema(description = "Federated identity providers linked to the account.", nullable = true)
-    public List<AuthenticationProvider> authenticationProviders;
+    public @Nullable List<AuthenticationProvider> authenticationProviders;
   }
 
   private static final int MAX_API_KEYS = 20;
   private static final String ME = "me";
 
-  private static UserService userService;
+  private static @Nullable UserService userService;
   private KeycloakUtilInfo kcInfo;
   private Keycloak kc;
 
@@ -114,6 +120,18 @@ public class UsersResource extends AbstractUserServerResource {
 
   public static void injectUserService(UserService us) {
     userService = us;
+  }
+
+  private static UserService userService() {
+    return injected(userService, "userService");
+  }
+
+  /** A service the application injects before it serves a request, or a failure naming it. */
+  static <T> T injected(@Nullable T service, String name) {
+    if (service == null) {
+      throw new IllegalStateException("The user server's " + name + " was not injected");
+    }
+    return service;
   }
 
   @GET
@@ -134,7 +152,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
 
     String id = userIdOf(uuid, currentUser);
 
@@ -174,7 +192,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     String id = userIdOf(uuid, currentUser);
 
     // Self, or a user administrator. USER_READ belongs to the userAdministrator role, which the
@@ -193,7 +211,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     CedarUserId uid = CedarUserId.build(id);
 
-    CedarUser lookupUser = userService.findUser(uid);
+    CedarUser lookupUser = userService().findUser(uid);
     // An id CEDAR does not hold produced a 200 carrying a null screen name, since getDisplayName
     // answers null for a null user.
     if (lookupUser == null) {
@@ -270,7 +288,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
 
     String id = userIdOf(uuid, currentUser);
 
@@ -283,9 +301,9 @@ public class UsersResource extends AbstractUserServerResource {
           .build();
     }
 
-    JsonNode modifications = c.request().getRequestBody().asJson();
+    JsonNode modifications = c.request().getRequestBody().requireJson();
 
-    BackendCallResult<CedarUser> cedarUserBackendCallResult = userService.patchUser(CedarUserId.build(id), modifications);
+    BackendCallResult<CedarUser> cedarUserBackendCallResult = userService().patchUser(CedarUserId.build(id), modifications);
     if (cedarUserBackendCallResult.isError()) {
       return CedarResponse.from(cedarUserBackendCallResult);
     } else {
@@ -333,7 +351,7 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
@@ -366,7 +384,7 @@ public class UsersResource extends AbstractUserServerResource {
     // The ceiling is checked where the keys are written, not here. Checked against the copy this
     // request holds, it could pass while another request was adding a key of its own.
     BackendCallResult<CedarUser> result =
-        userService.addApiKey(CedarUserId.build(currentUser.getId()), newApiKey, MAX_API_KEYS);
+        userService().addApiKey(CedarUserId.build(currentUser.getId()), newApiKey, MAX_API_KEYS);
     if (result.isError()) {
       return respond(result);
     }
@@ -407,13 +425,13 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
     }
 
-    return respond(userService.regenerateApiKey(CedarUserId.build(currentUser.getId()), keyId,
+    return respond(userService().regenerateApiKey(CedarUserId.build(currentUser.getId()), keyId,
         generateRandomApiKey(), OffsetDateTime.now()));
   }
 
@@ -446,7 +464,7 @@ public class UsersResource extends AbstractUserServerResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    CedarUser currentUser = c.getCedarUser();
+    CedarUser currentUser = c.requireCedarUser();
     Response forbidden = forbiddenIfNotSelf(uuid, currentUser);
     if (forbidden != null) {
       return forbidden;
@@ -454,7 +472,7 @@ public class UsersResource extends AbstractUserServerResource {
 
     // Both the lookup of the key and the "keep one active key" rule are applied where the keys are
     // written, against the stored list rather than against the copy this request holds.
-    BackendCallResult<CedarUser> result = userService.deleteApiKey(CedarUserId.build(currentUser.getId()), keyId);
+    BackendCallResult<CedarUser> result = userService().deleteApiKey(CedarUserId.build(currentUser.getId()), keyId);
     if (result.isError()) {
       return CedarResponse.from(result);
     }
@@ -472,7 +490,7 @@ public class UsersResource extends AbstractUserServerResource {
   /**
    * Returns a 403 response when {@code uuid} does not identify the current user; otherwise null.
    */
-  private Response forbiddenIfNotSelf(String uuid, CedarUser currentUser) {
+  private @Nullable Response forbiddenIfNotSelf(String uuid, CedarUser currentUser) {
     String id = userIdOf(uuid, currentUser);
     if (!id.equals(currentUser.getId())) {
       return CedarResponse.forbidden()

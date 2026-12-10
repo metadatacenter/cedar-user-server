@@ -40,7 +40,8 @@ import java.util.stream.Stream;
  * the user store are served by the in-memory user service. The profile-ownership rules and the
  * uiPreferences patch semantics (shared with the Neo4j-backed service through UserServiceUtil)
  * are exercised through real HTTP requests against the booted application. The summary endpoint's
- * success response needs a live Keycloak; this fixture covers its authorization, not-found and
+ * success response needs a Keycloak responder (covered with {@link KeycloakStub} in
+ * {@link UsersResourceNeo4jTest}); this fixture covers its authorization, not-found and
  * unavailable-Keycloak responses.
  */
 @Tag("integration")
