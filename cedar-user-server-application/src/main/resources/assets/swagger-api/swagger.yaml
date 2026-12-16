@@ -640,6 +640,11 @@ components:
           - templateInstanceNotDeleted
           - templateInstanceNotUpdated
           - templateInstancesNotListed
+          - valueConstraintNotCreated
+          - valueConstraintNotFound
+          - valueConstraintNotDeleted
+          - valueConstraintNotUpdated
+          - valueConstraintsNotListed
           - noReadAccessToResource
           - noWriteAccessToResource
           - noReadAccessToFolder
@@ -652,6 +657,8 @@ components:
           - noWriteAccessToTemplateField
           - noReadAccessToTemplateInstance
           - noWriteAccessToTemplateInstance
+          - noReadAccessToValueConstraint
+          - noWriteAccessToValueConstraint
           - noReadAccessToArtifact
           - noWriteAccessToArtifact
           - noReadAccessToCategory
@@ -1036,6 +1043,7 @@ components:
             - element
             - template
             - instance
+            - value-constraint
         sortBy:
           type: string
           enum:
