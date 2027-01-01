@@ -1191,6 +1191,14 @@
       "CedarUserUIWorkspace" : {
         "type" : "object",
         "properties" : {
+          "filters" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "description" : "The other filters of the listing, in the order they were set, each keyed by the query parameter of the Workspace address that carries it"
+            },
+            "description" : "The other filters of the listing, in the order they were set, each keyed by the query parameter of the Workspace address that carries it"
+          },
           "foldersFirst" : {
             "type" : "boolean"
           },
