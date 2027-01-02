@@ -174,13 +174,16 @@ public class UsersResourceNeo4jTest {
   public void theWorkspaceListingRoundTripsThroughTheGraph() throws Exception {
     String listing = "{\"resourceTypes\":[\"template\"],\"modified\":\"custom\",\"modifiedAfter\":\"2026-10-01\","
         + "\"modifiedBefore\":\"2026-10-23\",\"version\":\"latest\",\"sortBy\":\"lastUpdatedOnTS\","
-        + "\"sortDirection\":\"desc\",\"foldersFirst\":true,\"viewMode\":\"list\"}";
+        + "\"sortDirection\":\"desc\",\"foldersFirst\":true,\"viewMode\":\"list\","
+        + "\"filters\":{\"publication_status\":\"draft\",\"owned_by\":\"me\"}}";
     HttpResponse<String> updated = request("PATCH", "{\"uiPreferences.workspace\": " + listing + "}");
     Assertions.assertEquals(200, updated.statusCode(), updated.body());
 
     HttpResponse<String> readBack = request("GET", null);
     Assertions.assertEquals(JsonMapper.STRICT_MAPPER.readTree(listing),
         JsonMapper.STRICT_MAPPER.readTree(readBack.body()).at("/uiPreferences/workspace"));
+    Assertions.assertTrue(readBack.body().indexOf("\"publication_status\"") < readBack.body().indexOf("\"owned_by\""),
+        "the filters must come back in the order they were set");
 
     HttpResponse<String> refused = request("PATCH", "{\"uiPreferences.workspace\": {\"viewMode\": \"tiles\"}}");
     Assertions.assertEquals(400, refused.statusCode());

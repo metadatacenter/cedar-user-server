@@ -3,7 +3,7 @@
   "info" : {
     "description" : "CEDAR user profile and API-key management.\n\nThe profile update endpoint accepts a field-level UI-preferences patch via PATCH. The server locks\nand rereads the stored profile, applies only the requested settings, and writes only UI preferences. API-key creation, rotation, and deletion are likewise atomic\ncommands over the current stored key list. These operations do not replace a caller-held user\nrepresentation, so they do not use ETag or If-Match preconditions.\n",
     "title" : "CEDAR User Server API",
-    "version" : "3.0.15"
+    "version" : "3.0.16"
   },
   "paths" : {
     "/" : {
@@ -903,7 +903,7 @@
           "errorReasonKey" : {
             "type" : "string",
             "description" : "More specific machine-readable reason for the error.",
-            "enum" : [ "alreadyPublished", "ambiguous-binding", "bindingAmbiguous", "bindingDatatypeMismatch", "bindingDependencyLimit", "bindingDepthExceeded", "bindingDetached", "bindingIdentityMismatch", "bindingSnapshotMismatch", "bindingSourceMissing", "bindingSourceNotPublished", "bindingSourceUnavailable", "bindingVerificationUnavailable", "bindingVersionMismatch", "bindingWritesDisabled", "compactBody", "compactNeedsYaml", "compositionDisabled", "definitionWritesDisabled", "dependency-limit", "dependency-unavailable", "detached-binding", "draftRequired", "emptyBody", "existingContentChanged", "forbidden-definition-key", "incompatible-datatype", "invalid-rule", "invalidCopy", "invalidCopySource", "invalidVersion", "jsonBodyRequired", "lifecycleChangeRefused", "lifecycleLinkChanged", "lifecycleLinkRefused", "lifecycleUnavailable", "malformed-reference", "malformed-snapshot", "malformedJson", "malformedYaml", "missing-datatype", "mixed-inline-and-bound", "model-version-conflict", "modelSupportUnavailable", "newDraftVersionRequired", "noRdfForm", "not-published", "notAFrozenPublication", "predecessorInvalid", "predecessorNotFound", "predecessorNotPublished", "predecessorRequired", "publicationRefused", "publishedStatusRequired", "referenceCheckUnavailable", "referenceOperandCopyUnavailable", "rejected-alias", "roundTripFailed", "snapshot-mismatch", "successorExists", "successorVersionRequired", "trustedServiceRequired", "unexpectedTransition", "unidentifiedBoundSchema", "unknown-key", "unpinnedTerminology", "unreadableYaml", "unresolved-reference", "unsupported-datatype", "unsupported-field-type", "unsupported-operator", "valueConstraintBinding", "version-mismatch", "versionBelowDraft", "versionNotAbovePredecessor", "wrong-reference-kind", "yamlConversionUnsupported", "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired", null ],
+            "enum" : [ "alreadyPublished", "ambiguous-binding", "bindingAmbiguous", "bindingDatatypeMismatch", "bindingDependencyLimit", "bindingDepthExceeded", "bindingDetached", "bindingIdentityMismatch", "bindingSnapshotMismatch", "bindingSourceMissing", "bindingSourceNotPublished", "bindingSourceUnavailable", "bindingVerificationUnavailable", "bindingVersionMismatch", "bindingWritesDisabled", "compactBody", "compactNeedsYaml", "compositionDisabled", "definitionWritesDisabled", "dependency-limit", "dependency-unavailable", "detached-binding", "draftRequired", "emptyBody", "existingContentChanged", "forbidden-definition-key", "incompatible-datatype", "invalid-rule", "invalidCopy", "invalidCopySource", "invalidVersion", "jsonBodyRequired", "lifecycleChangeRefused", "lifecycleLinkChanged", "lifecycleLinkRefused", "lifecycleUnavailable", "malformed-reference", "malformed-snapshot", "malformedJson", "malformedYaml", "missing-datatype", "mixed-inline-and-bound", "model-version-conflict", "modelSupportUnavailable", "newDraftVersionRequired", "noRdfForm", "not-published", "notAFrozenPublication", "predecessorInvalid", "predecessorNotFound", "predecessorNotPublished", "predecessorRequired", "publicationRefused", "publishedStatusRequired", "referenceCheckUnavailable", "referenceOperandCopyUnavailable", "roundTripFailed", "snapshot-mismatch", "successorExists", "successorVersionRequired", "trustedServiceRequired", "unexpectedTransition", "unidentifiedBoundSchema", "unknown-key", "unpinnedTerminology", "unreadableYaml", "unresolved-reference", "unsupported-datatype", "unsupported-field-type", "unsupported-operator", "valueConstraintBinding", "version-mismatch", "versionBelowDraft", "versionNotAbovePredecessor", "wrong-reference-kind", "yamlConversionUnsupported", "nonEmptyFolder", "nonEmptyCategory", "userHomeFolder", "systemFolder", "templateReferencedInInstances", "validationError", "continuationExpired", null ],
             "nullable" : true
           },
           "errorType" : {
@@ -1191,6 +1191,14 @@
       "CedarUserUIWorkspace" : {
         "type" : "object",
         "properties" : {
+          "filters" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "description" : "The other filters of the listing, in the order they were set, each keyed by the query parameter of the Workspace address that carries it"
+            },
+            "description" : "The other filters of the listing, in the order they were set, each keyed by the query parameter of the Workspace address that carries it"
+          },
           "foldersFirst" : {
             "type" : "boolean"
           },

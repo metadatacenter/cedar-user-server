@@ -8,7 +8,7 @@ info:
     commands over the current stored key list. These operations do not replace a caller-held user
     representation, so they do not use ETag or If-Match preconditions.
   title: CEDAR User Server API
-  version: 3.0.15
+  version: 3.0.16
 paths:
   /:
     get:
@@ -817,7 +817,6 @@ components:
           - publishedStatusRequired
           - referenceCheckUnavailable
           - referenceOperandCopyUnavailable
-          - rejected-alias
           - roundTripFailed
           - snapshot-mismatch
           - successorExists
@@ -1090,6 +1089,16 @@ components:
     CedarUserUIWorkspace:
       type: object
       properties:
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+            description: "The other filters of the listing, in the order they were\
+              \ set, each keyed by the query parameter of the Workspace address that\
+              \ carries it"
+          description: "The other filters of the listing, in the order they were set,\
+            \ each keyed by the query parameter of the Workspace address that carries\
+            \ it"
         foldersFirst:
           type: boolean
         modified:
